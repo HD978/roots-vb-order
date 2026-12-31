@@ -11,7 +11,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border-radius:999p
 button.main{background:var(--gold);color:var(--navy);font-weight:600}button:disabled{background:#4a5871;border-color:#4a5871;color:#c9b9ad;cursor:not-allowed}
 label{display:block;font-size:14px;color:var(--mute);margin-bottom:12px}label input{display:block;width:100%;height:46px;margin-top:4px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.two>*{min-width:0}:focus-visible{outline:3px solid #f3d3ab;outline-offset:2px}
-.item{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:8px}.item.on{border-color:var(--gold)}.item.miss{border:2px solid var(--bad)}
+.item{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:8px}.item.on{border-color:var(--gold)}.item.miss,label input.miss{border-color:#ffb800;box-shadow:0 0 0 3px #ffb800}.item.miss{margin:14px 0}.units{flex-wrap:wrap}.need,.note.need{flex-basis:100%;color:#ffc629;font-weight:600;font-size:15px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px}.nm{font-weight:600;font-size:15px}.pk{font-size:13px;color:var(--mute)}
 .step{display:flex;flex:none}.step button{width:44px;padding:0;font-size:20px;color:var(--gold);border-color:var(--line);background:var(--field)}.step input{width:50px;height:44px;text-align:center;border:1px solid var(--line);border-width:1px 0;border-radius:0;background:var(--field);font-weight:600}.step button:first-child{border-radius:8px 0 0 8px}.step button:last-child{border-radius:0 8px 8px 0}
 .units{display:flex;gap:8px;margin-top:10px;align-items:center;font-size:14px}.units button{flex:1;padding:0 6px}.units button[aria-pressed=true]{background:var(--gold);color:var(--navy);font-weight:600}
@@ -102,15 +102,17 @@ const past=()=>!!theDate()&&theDate()<day(0);
 const blocked=()=>past()||(early()&&!urgent);
 function card(p){const c=el('div','item'),r=el('div','row'),t=el('div'),s=el('div','step'),m=el('button','','−'),i=el('input'),a=el('button','','+'),u=el('div','units');
  t.append(el('div','nm',p.item),el('div','pk',p.pack||p.uoms.join(' / ')));i.inputMode='numeric';i.setAttribute('aria-label',p.item+' quantity');m.setAttribute('aria-label','Less '+p.item);a.setAttribute('aria-label','More '+p.item);s.append(m,i,a);r.append(t,s);c.append(r,u);
- const show=()=>{const x=cart[p.item];i.value=x?.q||'';c.classList.toggle('on',!!x);c.classList.toggle('miss',!!x&&!x.u&&tried);u.replaceChildren();u.hidden=!x;
-  if(x){if(p.uoms.length===1)u.append(el('span','pk',p.uoms[0]));else for(const k of p.uoms){const b=el('button','',k);b.setAttribute('aria-pressed',x.u===k);b.onclick=()=>{x.u=k;save();show();bar()};u.append(b)}}};
+ const show=()=>{const x=cart[p.item];i.value=x?.q||'';c.classList.toggle('on',!!x);c.classList.toggle('miss',!!x&&!x.u);u.replaceChildren();u.hidden=!x;
+  if(x){if(p.uoms.length===1)u.append(el('span','pk',p.uoms[0]));else for(const k of p.uoms){const b=el('button','',k);b.setAttribute('aria-pressed',x.u===k);b.onclick=()=>{x.u=k;save();show();bar()};u.append(b)}
+   if(!x.u)u.prepend(el('div','need',L('Choose a unit: ','请选单位：')+p.uoms.join(L(' or ',' 或 '))))}};
  const set=q=>{q=Math.max(0,Math.min(9999,q||0));if(q)cart[p.item]={q,u:cart[p.item]?.u||(p.uoms.length===1?p.uoms[0]:'')};else delete cart[p.item];save();show();bar()};
  m.onclick=()=>set((cart[p.item]?.q||0)-1);a.onclick=()=>set((cart[p.item]?.q||0)+1);i.oninput=()=>{const v=i.value.replace(/\D/g,'');set(+v)};show();return c}
 function list(){const out=$('list'),q=norm($('q').value);out.replaceChildren();let any=false;[L('Soup','汤'),L('Sauce and paste','酱料'),L('Food','食品')].forEach((n,k)=>{const ps=tpl.prods.filter(p=>cat(p)===k&&p.item.includes(q));if(ps.length){any=true;out.append(el('h2','',n),...ps.map(card))}});if(!any)out.append(el('p','note',L('No item found.','找不到产品。')))}
 function bar(){const n=lines().length,g=$('go');if(!$('review').hidden)return;g.hidden=false;g.disabled=!n;g.textContent=n?L(`Check order (${n} item${n>1?'s':''})`,`检查订单（${n} 个产品）`):L('Choose items first','请先选产品');
- if(n&&blocked())g.textContent=L('Fix the delivery date first','请先改送货日期');dates()}
+ const m=lines().filter(l=>!l.u).length;if(n&&blocked())g.textContent=L('Fix the delivery date first','请先改送货日期');else if(m)g.textContent=L(`Choose a unit for ${m} item${m>1?'s':''}`,`还有 ${m} 个产品没选单位`);dates()}
 function dates(){if(urgent&&theDate()&&!early())urgent=false;const u=$('urg'),e=nice(earliest());$('date').min=iso(urgent?day(0):earliest());
  u.setAttribute('aria-pressed',urgent);u.textContent=urgent?L('Urgent order is ON. Tap to cancel','已选紧急订单，按一下取消'):L('Urgent order','紧急订单');
+ $('date').classList.toggle('miss',blocked());$('dw').classList.toggle('need',blocked());
  $('rn').textContent=L(`Order now: earliest delivery is ${e}.`,`现在下单，最早 ${e} 送货。`);
  $('dw').textContent=past()?L('This date has passed. Choose another date.','这个日期已经过了，请重选。'):urgent?L('FF must agree to an urgent order. Wait for their reply in the WhatsApp group.','紧急订单要 FF 同意才算。请在 WhatsApp 群等他们回复。'):early()?L(`Too soon. Choose ${e} or later, or tap Urgent order.`,`太赶了。请选 ${e} 或之后，真的很急就按“紧急订单”。`):''}
 function texts(){document.documentElement.lang=zh?'zh':'en';$('lang').textContent=zh?'English':'中文';$('rt').textContent=L('FF ordering rules','FF 下单规矩');$('r1').textContent=L('Order at least 2 days ahead. Daily cut-off is 12:00 pm.','至少提前 2 天下单，每天中午 12 点截单。');$('r2').textContent=L('Before 12:00 pm on 1 Jan: delivery on 3 Jan.','1 月 1 日中午 12 点前下单：1 月 3 日送货。');$('r3').textContent=L('From 12:00 pm on 1 Jan: delivery on 4 Jan.','1 月 1 日中午 12 点或之后下单：1 月 4 日送货。');
@@ -122,8 +124,8 @@ const back=()=>{$('review').hidden=true;$('edit').hidden=false;bar();scrollTo(0,
 async function check(){tried=true;const o=order(),miss=o.lines.filter(l=>!l.u);
  if(!o.who){$('who').focus();$('dw').textContent=L('Enter your name.','请填名字。');scrollTo(0,0);return}
  if(!o.D.d){$('date').focus();$('dw').textContent=L('Choose the delivery date.','请选送货日期。');scrollTo(0,0);return}
- if(blocked()){dates();scrollTo(0,0);return}
- if(miss.length){$('q').value='';list();document.querySelector('.miss')?.scrollIntoView({block:'center'});$('go').textContent=L('Choose the unit in the red box','请在红框里选单位');return}
+ if(blocked()){dates();$('date').scrollIntoView({block:'center'});return}
+ if(miss.length){$('q').value='';list();document.querySelector('.miss')?.scrollIntoView({block:'center'});return}
  store.set('who',o.who);try{file=new File([await make(o)],fname(o),{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}catch(e){$('dw').textContent=e.message;scrollTo(0,0);return}
  sent=false;$('edit').hidden=true;$('review').hidden=false;review();scrollTo(0,0)}
 function done(how){store.set('last',cart);const h=store.get('hist')||[];sent=how;h.unshift({at:Date.now(),name:file.name});store.set('hist',h.slice(0,20));review()}
